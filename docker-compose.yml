@@ -1,0 +1,37 @@
+# Environnement de RECETTE : vraie base MongoDB + paiements simulés. Ce n'est pas un environnement de production.
+# ⚠ Non testé : le démon Docker n'était pas disponible lors de la rédaction. Voir README, « Tester sur MongoDB ».
+#
+#   docker compose up -d mongo      → base seule (pour lancer les tests de contrat depuis votre poste)
+#   docker compose up -d --build    → base + application sur http://localhost:3000
+services:
+  mongo:
+    image: mongo:7
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: ["mongo-data:/data/db"]
+    healthcheck:
+      # Initialise le replica set à un seul nœud au premier démarrage (nécessaire aux transactions).
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }).ok }"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+
+  app:
+    build: .
+    depends_on:
+      mongo: { condition: service_healthy }
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      PORT: "3000"
+      DB_DRIVER: mongo
+      MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
+      MONGODB_DB: kin_taxes_recette
+      PAIEMENT_DRIVER: simulateur
+      SIMULATION: "1"
+      SECRET: ${SECRET:-change-moi-recette-uniquement-0123456789abcdef}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-secret-webhook-recette-uniquement}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Recette-Initiale-2026}
+
+volumes:
+  mongo-data:
