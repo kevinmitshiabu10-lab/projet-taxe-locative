@@ -1,5 +1,6 @@
 'use strict';
-/* Outils partagés par les tests : serveur HTTP réel sur port éphémère, base de simulation, simulateur de paiement rapide. */
+/* Outils partagés par les tests : serveur HTTP réel sur port éphémère, simulateur de paiement rapide.
+   Base : simulation (mémoire) par défaut ; MongoDB si TEST_MONGODB_URI est défini (base temporaire, supprimée à l'arrêt). */
 const http = require('node:http');
 const { charger } = require('../server/config');
 const { creerStoreMemoire } = require('../server/store/memory');
@@ -14,7 +15,10 @@ const ANNEE = anneeCourante();
 
 async function demarrerApp({ simulation = true, delaiSimMs = 30 } = {}) {
   const cfg = charger({ SIM_DELAI_MS: String(delaiSimMs), SIMULATION: simulation ? '1' : '0', WEBHOOK_SECRET: 'secret-de-test-1234567', SECRET: 'x'.repeat(40) });
-  const store = creerStoreMemoire();
+  let store;
+  if (process.env.TEST_MONGODB_URI) {
+    store = require('../server/store/mongo').creerStoreMongo({ uri: process.env.TEST_MONGODB_URI, nom: 'kin_test_' + Math.random().toString(36).slice(2, 10) });
+  } else store = creerStoreMemoire();
   await store.init();
   let serveur;
   const paiement = new Simulateur({ delaiMs: delaiSimMs, notifier: creerNotifierHttp(() => serveur.address().port, cfg.webhookSecret) });
@@ -59,6 +63,7 @@ async function demarrerApp({ simulation = true, delaiSimMs = 30 } = {}) {
   async function arreter() {
     paiement.fermer();
     await new Promise(ok => serveur.close(ok));
+    if (process.env.TEST_MONGODB_URI) await store.db.dropDatabase();
     await store.fermer();
   }
   return { base, store, app, cfg, paiement, appel, utilisateur, creerParcelle, corpsParcelle, webhook, arreter };

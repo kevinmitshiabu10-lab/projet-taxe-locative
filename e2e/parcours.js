@@ -1,5 +1,7 @@
-/* Parcours de bout en bout de l'interface dans Chromium, sur un serveur jetable (base de simulation, paiements simulés).
+/* Parcours de bout en bout de l'interface dans Chromium, sur un serveur jetable (simulation ou MongoDB, paiements simulés).
    Lancer :  npm install --no-save playwright && npx playwright install chromium && npm run e2e
+   Sur MongoDB (base temporaire, supprimée à la fin) :
+     E2E_MONGODB_URI="mongodb://127.0.0.1:27017/?directConnection=true" npm run e2e
    Parcours complet de l'interface dans Chromium : connexion, changement de mot de passe obligatoire, saisie, encaissements
    (espèces et mobile avec les 5 comportements du simulateur), reçu, annulation, CSV, rôles, responsive, impression. */
 const { chromium } = require('playwright');
@@ -12,11 +14,21 @@ let serveur;
 const OUT = path.join(__dirname, 'captures');                    // captures d'écran de chaque étape (ignorées par git)
 fs.mkdirSync(OUT, { recursive: true });
 
+const MONGO = process.env.E2E_MONGODB_URI || '';
+const BASE_MONGO = 'kin_e2e_' + Math.random().toString(36).slice(2, 10);
+async function supprimerBaseMongo() {
+  if (!MONGO) return;
+  const { MongoClient } = require('mongodb');
+  const c = new MongoClient(MONGO);
+  try { await c.db(BASE_MONGO).dropDatabase(); } finally { await c.close(); }
+}
+
 const portLibre = () => new Promise(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 async function demarrerServeur() {
   const port = await portLibre();
+  const base = MONGO ? { DB_DRIVER: 'mongo', MONGODB_URI: MONGO, MONGODB_DB: BASE_MONGO } : { DB_DRIVER: 'memory', MEMORY_FILE: '' };
   serveur = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'index.js')], {
-    env: { ...process.env, PORT: String(port), NODE_ENV: '', DB_DRIVER: 'memory', MEMORY_FILE: '', SIMULATION: '1', PAIEMENT_DRIVER: 'simulateur', SIM_DELAI_MS: '1200', ADMIN_PASSWORD: 'Admin-Initial-2026', LOG_LEVEL: 'error' },
+    env: { ...process.env, PORT: String(port), NODE_ENV: '', ...base, SIMULATION: '1', PAIEMENT_DRIVER: 'simulateur', SIM_DELAI_MS: '1200', ADMIN_PASSWORD: 'Admin-Initial-2026', LOG_LEVEL: 'error' },
     stdio: 'ignore',
   });
   BASE = `http://127.0.0.1:${port}`;
@@ -95,7 +107,7 @@ async function deconnexion() { await page.getByRole('button', { name: 'Déconnex
   await etape('administration : génération de 300 parcelles fictives', async () => {
     await page.goto(BASE + '/#/admin?onglet=maintenance');
     await page.getByRole('button', { name: 'Générer les données' }).click();
-    await attendreTexte('parcelles et');
+    await attendreTexte('paiements fictifs ajoutés');
     await shot('03-admin-maintenance');
   });
 
@@ -392,5 +404,6 @@ async function deconnexion() { await page.getByRole('button', { name: 'Déconnex
   const ko = resultats.filter(r => r[0] !== 'OK');
   console.log(`\n${resultats.length - ko.length}/${resultats.length} étapes réussies`);
   serveur.kill();
+  await supprimerBaseMongo();
   process.exit(ko.length || consoles.length ? 1 : 0);
-})().catch(e => { console.error('ERREUR FATALE', e); if (serveur) serveur.kill(); process.exit(2); });
+})().catch(async e => { console.error('ERREUR FATALE', e); if (serveur) serveur.kill(); await supprimerBaseMongo().catch(() => {}); process.exit(2); });

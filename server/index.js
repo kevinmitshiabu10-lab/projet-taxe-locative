@@ -27,7 +27,8 @@ async function demarrer() {
   if (premier) {
     console.log('\n=== Premier démarrage ===');
     console.log(`  Identifiant   : ${premier.login}`);
-    console.log(`  Mot de passe  : ${premier.mdp}${premier.genere ? '   (généré, affiché une seule fois)' : ''}`);
+    // Mot de passe fourni par ADMIN_PASSWORD : déjà connu de l'exploitant, on ne le recopie pas dans les journaux.
+    console.log(premier.genere ? `  Mot de passe  : ${premier.mdp}   (généré, affiché une seule fois)` : '  Mot de passe  : celui de ADMIN_PASSWORD');
     console.log('  Il sera demandé de le changer à la première connexion.\n');
   }
 

@@ -1,5 +1,5 @@
 # Environnement de RECETTE : vraie base MongoDB + paiements simulés. Ce n'est pas un environnement de production.
-# ⚠ Non testé : le démon Docker n'était pas disponible lors de la rédaction. Voir README, « Tester sur MongoDB ».
+# Testé le 2026-12-04 (MongoDB 7, replica set à un nœud). Voir README, « Tester sur MongoDB ».
 #
 #   docker compose up -d mongo      → base seule (pour lancer les tests de contrat depuis votre poste)
 #   docker compose up -d --build    → base + application sur http://localhost:3000

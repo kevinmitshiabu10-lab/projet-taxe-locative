@@ -168,8 +168,12 @@ class StoreMongo {
       },
       async listerTout(filtre) { return s.c.parcelles.find(s._filtreParcelles(filtre)).sort({ _id: 1 }).toArray(); },
       async near({ lng, lat, rayonM, limit }) {
-        const docs = await s.c.parcelles.find({ position: { $nearSphere: { $geometry: { type: 'Point', coordinates: [lng, lat] }, $maxDistance: rayonM } } }).limit(limit).toArray();
-        return docs;
+        // $geoNear (et non $nearSphere) : seul moyen d'obtenir la distance calculée par la base, attendue par l'interface (distanceM).
+        const docs = await s.c.parcelles.aggregate([
+          { $geoNear: { near: { type: 'Point', coordinates: [lng, lat] }, key: 'position', distanceField: 'distanceM', maxDistance: rayonM, spherical: true } },
+          { $limit: limit },
+        ]).toArray();
+        return docs.map(d => ({ ...d, distanceM: Math.round(d.distanceM) }));
       },
       async setTaxation(id, annee, du) {
         // 1) année absente : ajout trié ; 2) année présente : mise à jour atomique de du et reste (calculé côté serveur de base à partir de paye)
