@@ -60,15 +60,16 @@ npm run e2e
 
 ## Tester sur MongoDB (à faire avant toute mise en service)
 
-> ⚠ Le moteur MongoDB (`server/store/mongo.js`) a été écrit mais **n'a jamais été exécuté** : aucune base n'était disponible dans l'environnement de rédaction. Les mêmes tests de contrat que pour la simulation sont prévus pour le valider ; il est probable qu'une première exécution révèle des ajustements.
+Validé le 2026-12-04 sur MongoDB 7 en replica set à un nœud (`docker compose up -d mongo`) : 101 tests (dont 21 de contrat du moteur et toute l'API, rejouée sur MongoDB) et le parcours e2e (29/29).
 
 ```bash
 docker compose up -d mongo          # MongoDB 7 en replica set à un nœud (requis pour les transactions)
 npm install                         # installe le pilote « mongodb »
 TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?directConnection=true" npm test      # PowerShell : $env:TEST_MONGODB_URI="..."; npm test
+E2E_MONGODB_URI="mongodb://127.0.0.1:27017/?directConnection=true" npm run e2e    # parcours navigateur sur MongoDB
 ```
 
-Les tests créent une base temporaire et la suppriment à la fin. Pour une recette complète (base réelle + paiements simulés) : `docker compose up -d --build`, puis http://localhost:3000.
+Avec `TEST_MONGODB_URI`, les tests de contrat **et** les tests de l'API tournent sur MongoDB ; sans, ils tournent sur la simulation. Chaque test crée une base temporaire et la supprime à la fin. Pour une recette complète (base réelle + paiements simulés) : `docker compose up -d --build`, puis http://localhost:3000.
 
 ## Rôles
 
@@ -90,7 +91,7 @@ Copier `.env.example` en `.env`. En `NODE_ENV=production`, le serveur **refuse d
 
 ## Reste à faire / limites connues
 
-- **Moteur MongoDB non exécuté** (voir plus haut) et fichiers `Dockerfile` / `docker-compose.yml` non testés.
+- **MongoDB testé sur un seul nœud** (replica set de recette) : le comportement sur un vrai replica set à plusieurs nœuds, avec authentification, reste à vérifier sur l'infrastructure cible.
 - **Paiement réel** : `server/paiement/passerelle.js` définit un contrat HTTP générique (initier, statut, webhook signé). Chaque opérateur ou agrégateur a son propre format : il faudra adapter ce fichier avec la documentation et les identifiants du marchand. Le reste (états, idempotence, reçus, réconciliation) est déjà en place.
 - **Pas de carte** dans l'interface : les coordonnées sont enregistrées (index géographique 2dsphere, route `/api/parcelles/proches`) et la fiche renvoie vers OpenStreetMap. Une carte intégrée demande de choisir un fournisseur de fonds de carte.
 - **Pas d'échéances ni de pénalités** : la règle métier (date limite, majoration, exonérations) n'est pas dans le document de cadrage. « En retard » signifie ici « pas entièrement payé ».

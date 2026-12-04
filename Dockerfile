@@ -1,8 +1,8 @@
-# Image de l'application (non testée : le démon Docker n'était pas disponible lors de la rédaction).
+# Image de l'application (construite et démarrée avec docker-compose.yml le 2026-12-04).
 FROM node:22-alpine
 WORKDIR /app
-COPY package.json ./
-RUN npm install --omit=dev
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 COPY server ./server
 COPY public ./public
 USER node

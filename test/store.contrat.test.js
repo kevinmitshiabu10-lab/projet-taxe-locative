@@ -218,6 +218,8 @@ function suite(nom, fabrique, { skip } = {}) {
       await store.parcelles.insert(parcelle('P4'));                                           // sans position
       const r = await store.parcelles.near({ lng: 15.322, lat: -4.325, rayonM: 200, limit: 10 });
       assert.deepEqual(r.map(x => x._id), ['P1', 'P2']);
+      assert.ok(Number.isInteger(r[0].distanceM) && r[0].distanceM < 5, 'distance en mètres, arrondie');
+      assert.ok(r[1].distanceM > 45 && r[1].distanceM < 65);
     });
 
     it('utilisateurs : identifiant unique, mise à jour, comptage', async () => {

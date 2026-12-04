@@ -345,7 +345,9 @@ describe('API : tableau de bord, impayés, export, journal, simulation', () => {
     assert.equal((await t.appel('POST', '/api/maintenance/reconcilier', { token: admin.token })).json.parcellesCorrigees, 0);
     const p = await t.creerParcelle(agent.token);
     await t.appel('POST', '/api/paiements', { token: agent.token, corps: { parcelleId: p.id, annee: ANNEE, montantCents: 2500, mode: 'especes' } });
-    t.store._donnees.parcelles.get(p.id).fiscal[0].paye = 99;
+    // Dérive injectée directement dans la base, sans passer par l'application (moteur mémoire ou MongoDB).
+    if (t.store.db) await t.store.db.collection('parcelles').updateOne({ _id: p.id }, { $set: { 'fiscal.0.paye': 99 } });
+    else t.store._donnees.parcelles.get(p.id).fiscal[0].paye = 99;
     assert.equal((await t.appel('POST', '/api/maintenance/reconcilier', { token: admin.token })).json.parcellesCorrigees, 1);
     assert.equal((await t.appel('GET', `/api/parcelles/${p.id}`, { token: admin.token })).json.situation.payeCents, 2500);
   });
